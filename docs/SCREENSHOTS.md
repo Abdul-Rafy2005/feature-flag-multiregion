@@ -3,8 +3,7 @@
 Two kinds:
 
 - **Generated** from saved test output with `scripts/screenshot.ps1`. Already in `docs/screenshots/`.
-- **AWS console**, taken by hand while the stacks are up. Save them into `docs/screenshots/`
-  with the file names below. Crop out the account ID (top-right menu) before posting.
+- **AWS console**, taken by hand while the stacks were up, in `docs/screenshots/`.
 
 ## Generated (done)
 
@@ -21,24 +20,22 @@ Two kinds:
 | `10-load-10k.png` | k6 step test on 8 tasks: 10,000 req/s at p95 7.3 ms, 0% errors |
 | `11-bottleneck.png` | Diagnosis of the CPU death spiral (logs, Redis and task CPU) |
 
-## AWS console (take while both regions are running)
+## AWS console (taken 2026-12-12, both regions running)
 
-Region picker is top-right in the console. **N. Virginia** = us-east-1, **Oregon** = us-west-2.
+The account name and ID in the top-right corner are blacked out in these copies.
 
-| # | File name | Where | What must be visible |
-|---|---|---|---|
-| 1 | `c1-dynamodb-global-table.png` | N. Virginia > DynamoDB > Tables > `feature-flags` > **Global tables** tab | Both replicas, us-east-1 and us-west-2, status **Active** |
-| 2 | `c2-ecs-use1.png` | N. Virginia > ECS > Clusters > `ff-use1` > **Services** tab | Service `ff-use1`, **1/1 tasks running** |
-| 3 | `c3-ecs-usw2.png` | Oregon > ECS > Clusters > `ff-usw2` > **Services** tab | Service `ff-usw2`, **1/1 tasks running** |
-| 4 | `c4-target-health.png` | N. Virginia > EC2 > Target groups > `ff-use1` > **Targets** tab | Target **healthy**, health check path `/actuator/health` |
-| 5 | `c5-replication-latency.png` | N. Virginia > CloudWatch > Metrics > All metrics > DynamoDB > ReceivingRegion, TableName > `ReplicationLatency` (us-west-2) | Graph, last 1 hour, statistic **Average** and **Maximum** |
-| 6 | `c6-elasticache.png` | N. Virginia > ElastiCache > Redis OSS caches | `ff-use1-redis`, **Available**, `cache.t4g.micro` |
-| 7 | `c7-route53-health-checks.png` | Route 53 > Health checks | `ff-primary` and `ff-secondary`, both **Healthy**; open one > **Monitoring** tab to show the dip during the failover test (20:47 UTC) |
-| 8 | `c8-route53-records.png` | Route 53 > Hosted zones > `flagsdemo-failover.com` | The two `flags` CNAME records: routing **Failover**, PRIMARY / SECONDARY, each with a health check |
+| File | Shows |
+|---|---|
+| `c1-route53-health-checks.png` | Route 53 health checks `ff-primary` and `ff-secondary`, both enabled |
+| `c2-route53-health-check-failover-dip.png` | `ff-primary` health check metrics (UTC): the drop to about 55% of checkers reporting healthy during the failover test around 20:47, then the flap and recovery |
+| `c3-dynamodb-global-table-replicas.png` | DynamoDB global table `feature-flags`: replicas in us-east-1 and us-west-2, both **Active**, on-demand |
+| `c4-cloudwatch-alb-requests-load-test.png` | CloudWatch, `ff-use1` ALB `RequestCount` (Sum, 1 min), 21:30-22:09 UTC: request volume during the load-test runs, falling to zero when they ended |
+| `c5-ecs-cluster-us-east-1.png` | ECS cluster `ff-use1` in N. Virginia: 1 service, 1 task running, Container Insights on |
+| `c6-ecs-cluster-us-west-2.png` | ECS cluster `ff-usw2` in Oregon: 1 service, 1 task running |
+| `c7-route53-failover-records.png` | Hosted zone `flagsdemo-failover.com`: the two `flags` CNAME records, routing **Failover**, Primary to the us-east-1 ALB and Secondary to the us-west-2 ALB, TTL 30, each with its health check |
 
 ## Still to come
 
-| Stage | Generated | Console |
-|---|---|---|
-| Load test (done 21:41-21:48 UTC) | `10-load-10k.png` | N. Virginia > CloudWatch > Metrics > ApplicationELB > `ff-use1`: `RequestCount` (Sum, 1 min) and `TargetResponseTime` (p95), 21:30-21:50 UTC |
-| Cost | | Billing > Cost Explorer, grouped by **Service**, filtered to the test day |
+| Stage | Where |
+|---|---|
+| Cost | Billing > Cost Explorer, grouped by **Service**, filtered to the test days (data posts up to 24 h later) |
