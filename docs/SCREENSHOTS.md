@@ -11,6 +11,7 @@ Two kinds:
 |---|---|
 | `00-primary-baseline.png` | us-east-1: write `201`, retry replayed `200`, database then cache read |
 | `01-architecture.png` | Architecture diagram (from `docs/diagrams/architecture.mmd`) |
+| `../diagrams/aws-architecture.png` | AWS architecture diagram with official AWS icons (from `docs/diagrams/aws_architecture.py`) |
 | `03-replication.png` | 10 writes in us-east-1 read back in us-west-2 + CloudWatch replication latency |
 | `04-single-writer.png` | us-west-2 rejects a write with `409`, still serves the replicated flag |
 | `05-stale-cache.png` | us-west-2 serves the old value for ~30 s, then the new one |

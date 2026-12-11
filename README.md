@@ -16,28 +16,9 @@ The stacks were torn down after testing; raw output for every number is in [docs
 
 ## Architecture
 
-```mermaid
-flowchart TB
-    client[Client / curl / k6]
-    r53[Route 53<br/>failover record + health checks]
-    client --> r53
+![AWS architecture: Route 53 failover across us-east-1 (primary) and us-west-2 (read-only)](docs/diagrams/aws-architecture.png)
 
-    subgraph P[us-east-1 - primary, the only writer]
-        albP[ALB] --> ecsP[ECS Fargate<br/>Spring Boot]
-        ecsP --> redisP[(ElastiCache Redis)]
-        ecsP --> ddbP[(DynamoDB)]
-    end
-
-    subgraph S[us-west-2 - secondary, read-only]
-        albS[ALB] --> ecsS[ECS Fargate<br/>Spring Boot]
-        ecsS --> redisS[(ElastiCache Redis)]
-        ecsS --> ddbS[(DynamoDB replica)]
-    end
-
-    r53 -- healthy --> albP
-    r53 -. on failure .-> albS
-    ddbP <== global table replication ==> ddbS
-```
+<sub>Diagram as code: [docs/diagrams/aws_architecture.py](docs/diagrams/aws_architecture.py) (Python `diagrams`, official AWS icons).</sub>
 
 - **Reads** (`GET /flags/{key}/evaluate`) are served in both regions: Redis first, DynamoDB on a miss.
   Redis is a fail-open cache, so a Redis outage slows reads but does not fail them.
