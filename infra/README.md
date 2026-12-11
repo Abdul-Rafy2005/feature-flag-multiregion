@@ -14,13 +14,16 @@ Terraform, local state, AWS CLI profile `flags`. Each folder under `envs/` is on
 
 ## Tear-down order (reverse)
 
-`route53` -> `envs/secondary` -> `envs/primary` (with the same `-var` values used to apply).
-Then check the console for leftovers: ECS, ALB, ElastiCache, DynamoDB in both regions.
+`loadtest` -> `route53` -> `envs/secondary` -> `envs/primary` (with the same `-var` values used
+to apply). `scripts/teardown.ps1` does this and then lists anything still tagged with the project
+in either region. The tag listing lags behind deletes for a while, so check a reported item
+directly before assuming it is still there.
 
 ## Cost notes
 
 - No NAT gateways: tasks use public IPs, inbound locked to the ALB security group.
-- Fargate 0.25 vCPU / 0.5 GB, `cache.t4g.micro`, DynamoDB on-demand.
+- Fargate 1 vCPU / 2 GB per task (0.25 vCPU fell over below 100 req/s), `cache.t4g.micro`,
+  DynamoDB on-demand. Keep `desired_count` low except during load tests.
 - Route 53 fast health checks (10 s) cost a little more than standard; worth it for failover timing.
 
 ## Load test
