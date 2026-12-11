@@ -1,0 +1,31 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<style>body{margin:0;background:#fff;font-family:'Segoe UI',sans-serif}
+h1{font-size:22px;margin:24px 32px 0;color:#111}p{margin:4px 32px 0;color:#555;font-size:14px}
+.mermaid{padding:8px 32px 24px}</style></head><body>
+<h1>Multi-region feature-flag service</h1>
+<p>Reads in both regions &middot; writes only in us-east-1 &middot; DynamoDB global table &middot; Route 53 failover</p>
+<pre class="mermaid">
+flowchart TB
+    client[Client SDK / curl / k6]
+    r53[Route 53<br/>failover record + health check]
+    client --> r53
+
+    subgraph P[us-east-1 - primary]
+        albP[ALB] --> ecsP[ECS Fargate<br/>Spring Boot]
+        ecsP --> redisP[(ElastiCache Redis)]
+        ecsP --> ddbP[(DynamoDB)]
+    end
+
+    subgraph S[us-west-2 - secondary]
+        albS[ALB] --> ecsS[ECS Fargate<br/>Spring Boot]
+        ecsS --> redisS[(ElastiCache Redis)]
+        ecsS --> ddbS[(DynamoDB replica)]
+    end
+
+    r53 -- healthy --> albP
+    r53 -. on failure .-> albS
+    ddbP <== global table replication ==> ddbS
+</pre>
+<script>mermaid.initialize({startOnLoad:true,theme:'default',flowchart:{curve:'basis'}});</script>
+</body></html>

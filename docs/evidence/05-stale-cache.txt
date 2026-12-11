@@ -1,0 +1,15 @@
+# Stale reads after a write  (2026-12-11 20:24:33 UTC)
+== Secondary cache warmed: value=false version=1 source=CACHE
+== Flag turned ON in primary at t=0. Reading it in the secondary every second:
+t= 0s  value=false version=1 source=CACHE
+t= 3s  value=false version=1 source=CACHE
+t= 6s  value=false version=1 source=CACHE
+t= 9s  value=false version=1 source=CACHE
+t=12s  value=false version=1 source=CACHE
+t=15s  value=false version=1 source=CACHE
+t=18s  value=false version=1 source=CACHE
+t=21s  value=false version=1 source=CACHE
+t=23s  value=false version=1 source=CACHE
+t=26s  value=false version=1 source=CACHE
+t=30s  value=true  version=2 source=DATABASE
+== Stale window: ~30s (bounded by the secondary's Redis TTL)

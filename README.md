@@ -48,10 +48,13 @@ ElastiCache Redis, Route 53 failover routing, CloudWatch, Terraform, k6.
 | Read throughput | 10,000 evaluations/sec | _TBD_ |
 | Read latency (p95) | stated after first run | _TBD_ |
 | Failover time (RTO) | under 60 s | _TBD_ |
-| Replication lag / RPO | under 2 s | _TBD_ |
+| Replication lag / RPO | under 2 s | **54 ms min, ~0.5 s avg, 1.2 s max** (CloudWatch `ReplicationLatency`, 19 writes) |
 | Lost writes in controlled failover | 0 | _TBD_ |
-| Stale-read window after failover | documented | _TBD_ |
+| Stale-read window after a write | documented | **~30 s** in the other region, = Redis TTL ([evidence](docs/evidence/05-stale-cache.txt)) |
+| Writes to the read-only region | rejected | **409**, reads still served from the local replica |
 | Cost per 1M evaluations | from real bill + calculator | _TBD_ |
+
+Raw output for every row is in [docs/evidence/](docs/evidence/); images in [docs/screenshots/](docs/screenshots/).
 
 ## Failure tests
 

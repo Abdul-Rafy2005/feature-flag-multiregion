@@ -1,0 +1,19 @@
+# Primary region baseline  (2026-12-11 20:07:11 UTC)
+$ curl http://ff-use1-1423529535.us-east-1.elb.amazonaws.com/region
+{"writerRegion":"us-east-1","region":"us-east-1","acceptsWrites":true}
+$ curl http://ff-use1-1423529535.us-east-1.elb.amazonaws.com/actuator/health  (dynamodb component)
+"dynamodb":{"details":{"table":"feature-flags","region":"us-east-1"},"status":"UP"}
+== Write a flag (writer region)
+HTTP/1.1 201 
+X-Served-By-Region: us-east-1
+Idempotent-Replayed: false
+{"key":"beta-banner","enabled":true,"rolloutPercent":20,"allowList":["alice"],"version":1,"updatedAt":"2026-12-11T20:07:14.663371744Z","updatedRegion":"us-east-1"}
+
+== Retry with the same Idempotency-Key (no second write)
+HTTP/1.1 200 
+Idempotent-Replayed: true
+{"key":"beta-banner","enabled":true,"rolloutPercent":20,"allowList":["alice"],"version":1,"updatedAt":"2026-12-11T20:07:14.663371744Z","updatedRegion":"us-east-1"}
+
+== Evaluate twice (database, then Redis cache)
+{"flagKey":"beta-banner","user":"alice","value":true,"reason":"ALLOW_LIST","version":1,"source":"DATABASE","region":"us-east-1"}
+{"flagKey":"beta-banner","user":"alice","value":true,"reason":"ALLOW_LIST","version":1,"source":"CACHE","region":"us-east-1"}

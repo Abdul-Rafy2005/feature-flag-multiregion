@@ -1,0 +1,23 @@
+# 2026-12-11 20:23:22 UTC
+== Replication check: 10 writes to us-east-1, read back from us-west-2
+write  1  version   1  seen in secondary after  1518 ms  (0 extra polls)
+write  2  version   2  seen in secondary after  1070 ms  (0 extra polls)
+write  3  version   3  seen in secondary after  1974 ms  (0 extra polls)
+write  4  version   4  seen in secondary after  1576 ms  (0 extra polls)
+write  5  version   5  seen in secondary after  1500 ms  (0 extra polls)
+write  6  version   6  seen in secondary after  1132 ms  (0 extra polls)
+write  7  version   7  seen in secondary after  1363 ms  (0 extra polls)
+write  8  version   8  seen in secondary after  1107 ms  (0 extra polls)
+write  9  version   9  seen in secondary after  1027 ms  (0 extra polls)
+write 10  version  10  seen in secondary after   981 ms  (0 extra polls)
+== observed lag: min 981 ms, median 1132 ms, max 1974 ms
+
+== Note: 0 extra polls on every write = the data was already in us-west-2 when the
+   first read arrived. The ~1 s above is the internet round trip from my machine.
+
+== CloudWatch AWS/DynamoDB ReplicationLatency (us-east-1 -> us-west-2), per minute
+   minute (UTC)   samples    min      avg      max
+   20:08             2     60656    60658    60659   ms  <- write during initial replica sync
+   20:23            16        63      469     1205   ms  <- the 10 test writes above
+   20:24             3        54      587      951   ms
+== Steady-state replication: 54 ms min, ~0.5 s average, 1.2 s max (19 writes)

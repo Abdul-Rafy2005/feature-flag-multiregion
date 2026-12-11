@@ -27,3 +27,6 @@ Thumbs.db
 
 # Load-test output
 loadtest/results/
+
+# Raw terraform apply logs (local only)
+docs/evidence/*.log
