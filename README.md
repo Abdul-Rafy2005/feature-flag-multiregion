@@ -64,7 +64,32 @@ ElastiCache Redis, Route 53 failover routing, CloudWatch, Terraform, k6.
 
 ## Running it
 
-_Filled in as each stage lands._
+### Locally (no AWS account)
+
+```bash
+docker compose up --build          # APP_PORT=8088 docker compose up --build if 8080 is taken
+curl localhost:8080/region
+curl -X POST localhost:8080/flags/new-checkout \
+  -H 'Content-Type: application/json' -H 'Idempotency-Key: req-0001' \
+  -d '{"enabled":true,"rolloutPercent":30,"allowList":["alice"]}'
+curl 'localhost:8080/flags/new-checkout/evaluate?user=alice'
+```
+
+### API
+
+| Method | Path | Notes |
+|---|---|---|
+| `GET` | `/flags/{key}/evaluate?user=` | Hot path, every region. Returns value, reason, version, `CACHE`/`DATABASE`, region. |
+| `GET` | `/flags/{key}` | Flag definition, uncached. |
+| `POST` | `/flags/{key}` | Create/replace. Writer region only (else `409`). Needs `Idempotency-Key`; a retry returns `Idempotent-Replayed: true`. |
+| `GET` | `/region` | Region, writer region, whether writes are accepted. |
+| `GET` | `/actuator/health` | Used by the ALB and Route 53. Down only if this region's DynamoDB is unreachable. |
+
+Every response carries `X-Served-By-Region`.
+
+### In AWS
+
+See [infra/README.md](infra/README.md) for the apply order.
 
 Prerequisites: Terraform, AWS CLI (configured with your own profile), Docker, Java 21, k6.
 

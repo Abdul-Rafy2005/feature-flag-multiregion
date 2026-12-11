@@ -1,0 +1,34 @@
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+
+spring:
+  application:
+    name: flag-service
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: 6379
+      timeout: 200ms        # a slow cache must not slow evaluations; fall back to DynamoDB
+      connect-timeout: 500ms
+
+flags:
+  region: ${AWS_REGION:us-east-1}
+  writer-region: ${WRITER_REGION:us-east-1}
+  table-name: ${TABLE_NAME:feature-flags}
+  dynamodb-endpoint: ${DYNAMODB_ENDPOINT:}   # set only for DynamoDB Local
+  create-table: ${CREATE_TABLE:false}         # local development only
+  cache-ttl: ${CACHE_TTL:30s}
+  missing-ttl: ${MISSING_TTL:5s}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+  health:
+    redis:
+      enabled: false        # cache is fail-open; Redis trouble must not fail the region

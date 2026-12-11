@@ -1,0 +1,24 @@
+# Local stack: app + Redis + DynamoDB Local. No AWS account needed.
+#   docker compose up --build
+#   curl localhost:8080/region
+services:
+  redis:
+    image: redis:7.4-alpine
+    ports: ["6379:6379"]
+
+  dynamodb:
+    image: amazon/dynamodb-local:latest
+    command: ["-jar", "DynamoDBLocal.jar", "-inMemory", "-sharedDb"]
+    ports: ["8000:8000"]
+
+  app:
+    build: ./app
+    ports: ["${APP_PORT:-8080}:8080"]   # APP_PORT=8088 if 8080 is taken
+    environment:
+      AWS_REGION: us-east-1
+      WRITER_REGION: us-east-1
+      TABLE_NAME: feature-flags
+      REDIS_HOST: redis
+      DYNAMODB_ENDPOINT: http://dynamodb:8000
+      CREATE_TABLE: "true"
+    depends_on: [redis, dynamodb]
