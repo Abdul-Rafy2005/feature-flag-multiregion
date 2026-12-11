@@ -1,0 +1,29 @@
+# Forced failover of us-east-1  (2026-12-11 20:46:22 UTC)
+== Before: flags.flagsdemo-failover.com -> ff-use1-1423529535.us-east-1.elb.amazonaws.com
+== Writing 20 flags to the primary
+   acknowledged: 20 writes (last at 20:46:46.113)
+== Killing us-east-1: ECS service desired count 0, stopping running tasks
+   t=0.0s  primary tasks stopped
+   t= 20.6s  dns=us-east-1  http=200  served_by=us-east-1
+   t= 26.5s  dns=us-east-1  http=503  served_by=-
+   t= 58.0s  dns=us-west-2  http=200  served_by=us-west-2
+   t= 61.4s  dns=us-east-1  http=503  served_by=-
+   t= 64.8s  dns=us-west-2  http=200  served_by=us-west-2
+== Checking the 20 acknowledged writes in the secondary
+== A write during the outage goes to the secondary, which refuses it (not lost: rejected)
+   POST -> HTTP 409
+== Result
+   first failed request:          t= 26.5s
+   DNS answer switched to backup: t= 58.0s
+   first success from backup:     t= 58.0s   <- RTO for reads
+   lost acknowledged writes:      0 of 20
+   (clients that cached the old answer wait up to the record TTL longer)
+
+== Reading the timeline
+   0 -> 26.5 s  stop commands run (the "t=0.0s" line above was a fixed label, now fixed
+                in the script), then the tasks drain gracefully and keep answering
+   26.5 s       load balancer has no healthy targets: 503
+   58.0 s       Route 53 marks us-east-1 unhealthy and answers with us-west-2
+   61.4 s       one answer flips back to us-east-1 for ~3 s while health-checker votes settle
+   64.8 s       stable on us-west-2
+   Clients saw ~31 s of errors (26.5 -> 58.0) plus a ~3 s flap. 0 of 20 acknowledged writes lost.

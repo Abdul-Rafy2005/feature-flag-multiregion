@@ -1,4 +1,7 @@
-# Copy to terraform.tfvars (git-ignored) and set your own domain.
-zone_name   = "example.com"
+# Copy to terraform.tfvars (git-ignored).
+# No registered domain: keep create_zone = true; tests query the zone's name servers directly.
+# Own a domain already in Route 53: set its name and create_zone = false.
+zone_name   = "flagsdemo-failover.com"
 record_name = "flags"
 ttl         = 30
+create_zone = true

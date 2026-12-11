@@ -1,0 +1,14 @@
+# Failback to us-east-1  (2026-12-11 20:48:43 UTC)
+== Before: flags.flagsdemo-failover.com -> ff-usw2-327204297.us-west-2.elb.amazonaws.com
+   t=  8.8s  primary desired count set to 1
+   t= 10.6s  dns=us-west-2  http=200  served_by=us-west-2
+   t=138.0s  dns=us-east-1  http=000  served_by=us-west-2
+   t=146.0s  dns=us-east-1  http=200  served_by=us-east-1
+== Result
+   primary serving again via DNS: t=146.0s after restart
+   failed requests during failback: 2 (secondary kept serving meanwhile)
+
+== Note: the t=138.0s line shows served_by=us-west-2 next to http=000. That request failed;
+   the region came from the previous response (a logging bug, fixed in the script since).
+   Reading: DNS moved back to us-east-1 at ~138 s, the first 2 requests there failed
+   (~8 s), then us-east-1 served normally from 146 s.

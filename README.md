@@ -47,9 +47,10 @@ ElastiCache Redis, Route 53 failover routing, CloudWatch, Terraform, k6.
 |---|---|---|
 | Read throughput | 10,000 evaluations/sec | _TBD_ |
 | Read latency (p95) | stated after first run | _TBD_ |
-| Failover time (RTO) | under 60 s | _TBD_ |
+| Failover time (RTO) | under 60 s | **58 s** from kill to first answer from us-west-2; clients saw **~31 s of errors** + a 3 s flap ([evidence](docs/evidence/07-failover.txt)) |
+| Failback | clean | **146 s** to serve from us-east-1 again (mostly task start-up); **2 failed requests** as DNS moved back ([evidence](docs/evidence/08-failback.txt)) |
 | Replication lag / RPO | under 2 s | **54 ms min, ~0.5 s avg, 1.2 s max** (CloudWatch `ReplicationLatency`, 19 writes) |
-| Lost writes in controlled failover | 0 | _TBD_ |
+| Lost writes in controlled failover | 0 | **0 of 20** acknowledged writes lost; writes during the outage are **rejected (409)**, not lost |
 | Stale-read window after a write | documented | **~30 s** in the other region, = Redis TTL ([evidence](docs/evidence/05-stale-cache.txt)) |
 | Writes to the read-only region | rejected | **409**, reads still served from the local replica |
 | Cost per 1M evaluations | from real bill + calculator | _TBD_ |
@@ -103,4 +104,16 @@ A budget alert is set before any deploy. Measured spend: _TBD_.
 
 ## What broke and what I changed
 
-_Filled in after testing._
+- **Redis outage made every read ~0.4 s slower.** Each request waited for the Redis connect
+  timeout before falling back to DynamoDB. Planned fix: a circuit breaker that skips Redis
+  for a few seconds after a failure.
+- **Route 53 answers flapped once during failover.** About 3 s after switching to us-west-2,
+  one answer pointed back at the dead region while health-checker votes settled.
+- **Failback moved DNS slightly early.** Route 53 marked us-east-1 healthy about 8 s before
+  it reliably answered, so 2 requests failed. Options: a higher healthy threshold on the
+  primary, or keep the secondary serving until the primary passes several checks.
+- **Stopped tasks kept serving for ~20 s** (graceful shutdown + 10 s target deregistration).
+  Good for planned deploys; it also delays detection in a real failure.
+- **Test tooling bugs, found in the evidence:** a hard-coded `t=0.0s` label and a log line
+  that reused the previous response region after a failed request. Both fixed in the
+  scripts and noted in the evidence files rather than edited out.

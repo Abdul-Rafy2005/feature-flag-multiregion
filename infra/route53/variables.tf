@@ -24,3 +24,9 @@ variable "health_check_path" {
   type    = string
   default = "/actuator/health"
 }
+
+variable "create_zone" {
+  description = "true: create a hosted zone for zone_name (no registered domain needed). false: use an existing zone."
+  type        = bool
+  default     = true
+}

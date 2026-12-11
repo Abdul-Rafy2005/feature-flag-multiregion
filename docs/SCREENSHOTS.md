@@ -15,6 +15,8 @@ Two kinds:
 | `03-replication.png` | 10 writes in us-east-1 read back in us-west-2 + CloudWatch replication latency |
 | `04-single-writer.png` | us-west-2 rejects a write with `409`, still serves the replicated flag |
 | `05-stale-cache.png` | us-west-2 serves the old value for ~30 s, then the new one |
+| `07-failover.png` | us-east-1 killed: errors, DNS switches to us-west-2 at 58 s, 0 of 20 writes lost |
+| `08-failback.png` | us-east-1 restored: back after 146 s, 2 failed requests during the switch |
 
 ## AWS console (take while both regions are running)
 
@@ -28,11 +30,12 @@ Region picker is top-right in the console. **N. Virginia** = us-east-1, **Oregon
 | 4 | `c4-target-health.png` | N. Virginia > EC2 > Target groups > `ff-use1` > **Targets** tab | Target **healthy**, health check path `/actuator/health` |
 | 5 | `c5-replication-latency.png` | N. Virginia > CloudWatch > Metrics > All metrics > DynamoDB > ReceivingRegion, TableName > `ReplicationLatency` (us-west-2) | Graph, last 1 hour, statistic **Average** and **Maximum** |
 | 6 | `c6-elasticache.png` | N. Virginia > ElastiCache > Redis OSS caches | `ff-use1-redis`, **Available**, `cache.t4g.micro` |
+| 7 | `c7-route53-health-checks.png` | Route 53 > Health checks | `ff-primary` and `ff-secondary`, both **Healthy**; open one > **Monitoring** tab to show the dip during the failover test (20:47 UTC) |
+| 8 | `c8-route53-records.png` | Route 53 > Hosted zones > `flagsdemo-failover.com` | The two `flags` CNAME records: routing **Failover**, PRIMARY / SECONDARY, each with a health check |
 
 ## Still to come
 
 | Stage | Generated | Console |
 |---|---|---|
-| Route 53 failover | loop output: errors, then answers from us-west-2; `nslookup` before/after | Route 53 > Health checks (primary **Unhealthy**, secondary Healthy) |
 | Load test | k6 summary (req/s, p95) | CloudWatch: ALB `RequestCount` and `TargetResponseTime` |
 | Cost | | Billing > Cost Explorer, grouped by **Service**, filtered to the test day |
