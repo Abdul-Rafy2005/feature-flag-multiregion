@@ -1,0 +1,4 @@
+# Copy to terraform.tfvars (git-ignored) and set your own domain.
+zone_name   = "example.com"
+record_name = "flags"
+ttl         = 30
