@@ -1,43 +1,89 @@
 <!DOCTYPE html>
-<html><head><meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8">
+<title>Load test: highest clean load per setup</title>
+<!--
+  Rendered to docs/screenshots/09-load-before-after.png (1200x675 CSS px, 2x) with headless Chrome.
+  Numbers: docs/evidence/09-load-before.txt, 10-load-4tasks-v1.txt, 13-load-after.txt, 14-load-8tasks.txt.
+  Scale: 0..12,000 req/s over 700 px  ->  1,000 req/s = 58.333 px. Plot starts at x = 420.
+-->
 <style>
-  body { margin:0; background:#fff; font-family:'Segoe UI', sans-serif; color:#1f2328; }
-  .wrap { padding:28px 36px 24px; width:1040px; }
-  h1 { font-size:24px; margin:0 0 4px; }
-  .sub { color:#59636e; font-size:14px; margin-bottom:22px; }
-  .row { display:grid; grid-template-columns: 300px 1fr; align-items:center; gap:16px; margin:14px 0; }
-  .label b { display:block; font-size:15px; }
-  .label span { color:#59636e; font-size:13px; }
-  .track { position:relative; height:34px; background:#f6f8fa; border-radius:6px; }
-  .bar { position:absolute; left:0; top:0; bottom:0; border-radius:6px; }
-  .val { position:absolute; top:7px; font-size:14px; font-weight:600; white-space:nowrap; }
-  .fail { color:#cf222e; } .ok { color:#1a7f37; }
-  .axis { display:grid; grid-template-columns: 300px 1fr; gap:16px; color:#59636e; font-size:12px; }
-  .ticks { position:relative; height:20px; border-top:1px solid #d1d9e0; }
-  .ticks span { position:absolute; top:4px; transform:translateX(-50%); white-space:nowrap; }
-  .ticks span:first-child { transform:none; } .ticks span:last-child { transform:translateX(-100%); }
-  .foot { margin-top:18px; color:#59636e; font-size:12.5px; line-height:1.5; }
-</style></head><body><div class="wrap">
-  <h1>Finding the bottleneck: highest clean load per setup</h1>
-  <div class="sub">k6 from inside us-east-1, constant request rate, 45-60 s per step. "Clean" = 0% errors and p95 under 1 s.</div>
+  html, body { margin: 0; background: #ffffff; }
+  svg { display: block; font-family: "Segoe UI", system-ui, sans-serif; }
+  .title { font-size: 30px; font-weight: 600; fill: #191919; }
+  .sub   { font-size: 16px; fill: #666666; }
+  .name  { font-size: 17px; font-weight: 600; fill: #191919; }
+  .note  { font-size: 14px; fill: #666666; }
+  .value { font-size: 16px; font-weight: 600; fill: #191919; }
+  .fail  { font-size: 15px; fill: #191919; }
+  .tick  { font-size: 13px; fill: #666666; }
+  .aside { font-size: 14px; fill: #666666; font-style: italic; }
+  .foot  { font-size: 13px; fill: #8a8a8a; }
+</style></head>
+<body>
+<svg width="1200" height="675" viewBox="0 0 1200 675" role="img"
+     aria-label="Highest load with 0% errors per setup: 1 small task failed at 100 requests per second; 4 tasks failed at 500; after the HTTP client fix 4 tasks handled 6,000; 8 tasks handled 10,000.">
 
-  <!-- scale: 0..14000 req/s over the track width -->
-  <div class="row"><div class="label"><b>1 task, 0.25 vCPU, v1</b><span>JVM at 100% CPU; health checks failed; ECS replaced the task</span></div>
-    <div class="track"><div class="bar" style="width:0.7%;background:#cf222e"></div><div class="val fail" style="left:1.5%">fails at 100 req/s &middot; 86% errors</div></div></div>
+  <text class="title" x="56" y="72">From falling over at 100 requests/s to 10,000</text>
+  <text class="sub" x="56" y="106">Highest load each setup handled with 0% errors. k6 run from inside us-east-1, 60 s per step.</text>
 
-  <div class="row"><div class="label"><b>4 tasks, 1 vCPU, v1</b><span>New TLS connection per DynamoDB call; CPU death spiral</span></div>
-    <div class="track"><div class="bar" style="width:3.6%;background:#cf222e"></div><div class="val fail" style="left:4.4%">fails at 500 req/s &middot; 13.5% errors, 5 s timeouts</div></div></div>
+  <!-- gridlines every 2,000 req/s: hairline, recessive -->
+  <g stroke="#ececec" stroke-width="1">
+    <line x1="536.7" y1="150" x2="536.7" y2="522"/>
+    <line x1="653.3" y1="150" x2="653.3" y2="522"/>
+    <line x1="770.0" y1="150" x2="770.0" y2="522"/>
+    <line x1="886.7" y1="150" x2="886.7" y2="522"/>
+    <line x1="1120.0" y1="150" x2="1120.0" y2="522"/>
+  </g>
+  <line x1="420" y1="150" x2="420" y2="522" stroke="#bdbdbd" stroke-width="1"/>
 
-  <div class="row"><div class="label"><b>4 tasks, 1 vCPU, v2</b><span>Pooled DynamoDB client (the fix); app CPU maxed out at 8,000</span></div>
-    <div class="track"><div class="bar" style="width:42.9%;background:#2da44e"></div><div class="val ok" style="left:43.7%">6,000 req/s &middot; p95 9.2 ms &middot; 0% errors</div></div></div>
+  <!-- target reference line at 10,000 -->
+  <line x1="1003.3" y1="150" x2="1003.3" y2="522" stroke="#666666" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text class="tick" x="1003.3" y="140" text-anchor="middle">target 10,000</text>
 
-  <div class="row"><div class="label"><b>8 tasks, 1 vCPU, v2</b><span>Scaled out to 8 tasks</span></div>
-    <div class="track"><div class="bar" style="width:71.4%;background:#1a7f37"></div><div class="val ok" style="left:72.2%">10,000 req/s &middot; p95 7.3 ms &middot; 0%</div></div></div>
+  <!-- row 1: 1 task, 0.25 vCPU, failed at 100 -->
+  <text class="name" x="56" y="186">1 task · 0.25 vCPU</text>
+  <text class="note" x="56" y="208">JVM pinned the CPU; ECS killed the task</text>
+  <g stroke="#dc3c3d" stroke-width="2.5" stroke-linecap="round">
+    <line x1="420.8" y1="184" x2="432.8" y2="196"/><line x1="432.8" y1="184" x2="420.8" y2="196"/>
+  </g>
+  <text class="fail" x="446" y="196">failed at 100 req/s · 86% errors</text>
 
-  <div class="axis"><div></div><div class="ticks"><span style="left:0.000%">0</span><span style="left:14.286%">2k</span><span style="left:28.571%">4k</span><span style="left:42.857%">6k</span><span style="left:57.143%">8k</span><span style="left:71.429%">10k</span><span style="left:85.714%">12k</span><span style="left:100.000%">14k req/s</span></div></div>
+  <!-- row 2: 4 tasks, 1 vCPU, failed at 500 -->
+  <text class="name" x="56" y="270">4 tasks · 1 vCPU</text>
+  <text class="note" x="56" y="292">New TLS handshake on almost every DB call</text>
+  <g stroke="#dc3c3d" stroke-width="2.5" stroke-linecap="round">
+    <line x1="443.2" y1="268" x2="455.2" y2="280"/><line x1="455.2" y1="268" x2="443.2" y2="280"/>
+  </g>
+  <text class="fail" x="469" y="280">failed at 500 req/s · 13.5% errors</text>
 
-  <div class="foot">
-    Beyond the target on 8 tasks: 12,000 req/s at p95 15 ms (0.06% errors); 14,000 req/s at p95 36 ms.<br>
-    Redis (cache.t4g.micro) stayed under 12% engine CPU throughout. Cold tasks fail requests for their first seconds (lazy Redis connection + JIT warm-up).
-  </div>
-</div></body></html>
+  <!-- the fix -->
+  <path d="M 428 316 q 0 16 14 16 h 10" fill="none" stroke="#bdbdbd" stroke-width="1"/>
+  <text class="aside" x="460" y="337">then: swapped in a pooled HTTP client for DynamoDB</text>
+
+  <!-- row 3: 4 tasks, pooled client, 6,000 -->
+  <text class="name" x="56" y="384">4 tasks · 1 vCPU</text>
+  <text class="note" x="56" y="406">Pooled client · p95 9.2 ms</text>
+  <path d="M420 383 H766 a4 4 0 0 1 4 4 V401 a4 4 0 0 1 -4 4 H420 Z" fill="#257de0"/>
+  <text class="value" x="780" y="400">6,000</text>
+
+  <!-- row 4: 8 tasks, pooled client, 10,000 -->
+  <text class="name" x="56" y="470">8 tasks · 1 vCPU</text>
+  <text class="note" x="56" y="492">Scaled out · p95 7.3 ms</text>
+  <path d="M420 469 H999.3 a4 4 0 0 1 4 4 V487 a4 4 0 0 1 -4 4 H420 Z" fill="#257de0"/>
+  <text class="value" x="1013" y="486">10,000</text>
+
+  <!-- x axis -->
+  <g class="tick" text-anchor="middle">
+    <text x="420" y="546">0</text>
+    <text x="536.7" y="546">2,000</text>
+    <text x="653.3" y="546">4,000</text>
+    <text x="770.0" y="546">6,000</text>
+    <text x="886.7" y="546">8,000</text>
+    <text x="1003.3" y="546">10,000</text>
+    <text x="1120.0" y="546">12,000</text>
+  </g>
+  <text class="tick" x="1120" y="572" text-anchor="end">requests per second</text>
+
+  <text class="foot" x="56" y="636">Source: k6 step tests on AWS ECS Fargate, December 2026 · github.com/Abdul-Rafy2005/feature-flag-multiregion</text>
+</svg>
+</body></html>
