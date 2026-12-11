@@ -1,89 +1,163 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<title>Load test: highest clean load per setup</title>
+<title>Load test: before vs after</title>
 <!--
-  Rendered to docs/screenshots/09-load-before-after.png (1200x675 CSS px, 2x) with headless Chrome.
-  Numbers: docs/evidence/09-load-before.txt, 10-load-4tasks-v1.txt, 13-load-after.txt, 14-load-8tasks.txt.
-  Scale: 0..12,000 req/s over 700 px  ->  1,000 req/s = 58.333 px. Plot starts at x = 420.
+  Rendered to docs/screenshots/09-load-before-after.png (1200x675 CSS px at 2x) with headless Chrome.
+  Every point below is a k6 step from docs/evidence:
+    09-load-before.txt, 10-load-4tasks-v1.txt, 13-load-after.txt, 14-load-8tasks.txt
+  x = requests/s actually served (k6 "achieved"), y = p95 latency.
+  Not plotted: the 8-task cold warm-up step (1,000 req/s target, 5.35% errors) and the
+  12-load-v2-coldstart run; both measure cold tasks, not capacity.
+  Colours validated with the dataviz validator (dark, surface #181b1f, all pairs).
 -->
 <style>
-  html, body { margin: 0; background: #ffffff; }
-  svg { display: block; font-family: "Segoe UI", system-ui, sans-serif; }
-  .title { font-size: 30px; font-weight: 600; fill: #191919; }
-  .sub   { font-size: 16px; fill: #666666; }
-  .name  { font-size: 17px; font-weight: 600; fill: #191919; }
-  .note  { font-size: 14px; fill: #666666; }
-  .value { font-size: 16px; font-weight: 600; fill: #191919; }
-  .fail  { font-size: 15px; fill: #191919; }
-  .tick  { font-size: 13px; fill: #666666; }
-  .aside { font-size: 14px; fill: #666666; font-style: italic; }
-  .foot  { font-size: 13px; fill: #8a8a8a; }
+  html, body { margin: 0; background: #111217; }
+  svg { display: block; font-family: Inter, "Segoe UI", system-ui, sans-serif; }
 </style></head>
 <body>
-<svg width="1200" height="675" viewBox="0 0 1200 675" role="img"
-     aria-label="Highest load with 0% errors per setup: 1 small task failed at 100 requests per second; 4 tasks failed at 500; after the HTTP client fix 4 tasks handled 6,000; 8 tasks handled 10,000.">
+<svg id="c" width="1200" height="675" viewBox="0 0 1200 675" role="img"
+     aria-label="p95 latency against request rate for four setups. v1 timed out at 100 and 500 requests per second. After the HTTP client fix, 4 tasks held single-digit millisecond p95 up to 6,000 requests per second; 8 tasks reached 10,000 at p95 7.3 ms and 13,810 at 35.6 ms with 0% errors."></svg>
+<script>
+const C = {
+  page: '#111217', panel: '#181b1f', border: '#2c3235', grid: '#25282e',
+  text: '#d8d9e0', muted: '#8e8e9e', faint: '#5f6170',
+  v1: '#e76624', v2a: '#338ced', v2b: '#00a888', bad: '#dc3c3d'
+};
+const series = [
+  { key: 'v1a', color: C.v1,  name: 'v1 · 1 task',  sub: '0.25 vCPU',            max: 'failed @ 100', p95: 'timeout',
+    pts: [[38, 5000.5, '86.5% errors']] },
+  { key: 'v1b', color: C.v1,  name: 'v1 · 4 tasks', sub: '1 vCPU each',          max: 'failed @ 500', p95: 'timeout',
+    pts: [[442, 5000.4, '13.5% errors']] },
+  { key: 'v2a', color: C.v2a, name: 'v2 · 4 tasks', sub: 'pooled DynamoDB client', max: '5,999',       p95: '9.2 ms',
+    pts: [[299, 3.2], [999, 5.2], [1999, 4.4], [3999, 4.8], [5999, 9.2], [7263, 5000.1, '13.6% errors']] },
+  { key: 'v2b', color: C.v2b, name: 'v2 · 8 tasks', sub: 'pooled DynamoDB client', max: '13,810',      p95: '35.6 ms',
+    pts: [[3999, 6.5], [7999, 3.1], [9999, 7.3], [11894, 15.4], [13810, 35.6]] },
+];
 
-  <text class="title" x="56" y="72">From falling over at 100 requests/s to 10,000</text>
-  <text class="sub" x="56" y="106">Highest load each setup handled with 0% errors. k6 run from inside us-east-1, 60 s per step.</text>
+const svg = document.getElementById('c');
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, text, parent = svg) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text != null) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+}
+function txt(x, y, s, size, fill, extra = {}) {
+  return el('text', { x, y, 'font-size': size, fill, ...extra }, s);
+}
+function panel(x, y, w, h, title) {
+  el('rect', { x: x + .5, y: y + .5, width: w - 1, height: h - 1, rx: 3, fill: C.panel, stroke: C.border });
+  if (title) txt(x + 14, y + 24, title, 13, C.text, { 'font-weight': 500 });
+}
 
-  <!-- gridlines every 2,000 req/s: hairline, recessive -->
-  <g stroke="#ececec" stroke-width="1">
-    <line x1="536.7" y1="150" x2="536.7" y2="522"/>
-    <line x1="653.3" y1="150" x2="653.3" y2="522"/>
-    <line x1="770.0" y1="150" x2="770.0" y2="522"/>
-    <line x1="886.7" y1="150" x2="886.7" y2="522"/>
-    <line x1="1120.0" y1="150" x2="1120.0" y2="522"/>
-  </g>
-  <line x1="420" y1="150" x2="420" y2="522" stroke="#bdbdbd" stroke-width="1"/>
+/* ---------- top bar ---------- */
+const crumb = txt(16, 28, 'Dashboards  /  feature-flag-multiregion  /  ', 14, C.muted, { 'xml:space': 'preserve' });
+txt(16 + crumb.getComputedTextLength() + 8, 28, 'Load test: before vs after the fix', 14, C.text, { 'font-weight': 600 });
+el('rect', { x: 896.5, y: 10.5, width: 287, height: 27, rx: 3, fill: C.panel, stroke: C.border });
+txt(910, 29, '◷  2026-12-11  21:01 → 21:45 UTC  ·  us-east-1', 12.5, C.text);
 
-  <!-- target reference line at 10,000 -->
-  <line x1="1003.3" y1="150" x2="1003.3" y2="522" stroke="#666666" stroke-width="1.5" stroke-dasharray="6 4"/>
-  <text class="tick" x="1003.3" y="140" text-anchor="middle">target 10,000</text>
+/* ---------- stat row ---------- */
+const stats = [
+  { t: 'Before · v1 · 1 task', v: '100', u: 'req/s', s: 'failed · 86.5% errors', ok: false },
+  { t: 'After fix · v2 · 4 tasks', v: '6,000', u: 'req/s', s: '0% errors · p95 9.2 ms', ok: true },
+  { t: 'Scaled out · v2 · 8 tasks', v: '10,000', u: 'req/s', s: '0% errors · p95 7.3 ms', ok: true },
+  { t: 'Highest step served · 8 tasks', v: '13,810', u: 'req/s', s: '0% errors · p95 35.6 ms', ok: true },
+];
+const sw = (1168 - 3 * 8) / 4;
+stats.forEach((s, i) => {
+  const x = 16 + i * (sw + 8), y = 48;
+  panel(x, y, sw, 100, s.t);
+  const v = txt(x + 14, y + 70, s.v, 34, C.text, { 'font-weight': 600 });
+  const vw = v.getComputedTextLength();
+  txt(x + 20 + vw, y + 70, s.u, 15, C.muted);
+  el('circle', { cx: x + 19, cy: y + 86, r: 4, fill: s.ok ? '#0aac23' : C.bad });
+  txt(x + 29, y + 90.5, s.s, 12.5, C.muted);
+});
 
-  <!-- row 1: 1 task, 0.25 vCPU, failed at 100 -->
-  <text class="name" x="56" y="186">1 task · 0.25 vCPU</text>
-  <text class="note" x="56" y="208">JVM pinned the CPU; ECS killed the task</text>
-  <g stroke="#dc3c3d" stroke-width="2.5" stroke-linecap="round">
-    <line x1="420.8" y1="184" x2="432.8" y2="196"/><line x1="432.8" y1="184" x2="420.8" y2="196"/>
-  </g>
-  <text class="fail" x="446" y="196">failed at 100 req/s · 86% errors</text>
+/* ---------- main panel ---------- */
+const P = { x: 16, y: 156, w: 1168, h: 503 };
+panel(P.x, P.y, P.w, P.h, 'p95 latency vs requests/s served');
+txt(P.x + 250, P.y + 24, 'log scale · each point is one 45–60 s k6 step', 12, C.muted);
 
-  <!-- row 2: 4 tasks, 1 vCPU, failed at 500 -->
-  <text class="name" x="56" y="270">4 tasks · 1 vCPU</text>
-  <text class="note" x="56" y="292">New TLS handshake on almost every DB call</text>
-  <g stroke="#dc3c3d" stroke-width="2.5" stroke-linecap="round">
-    <line x1="443.2" y1="268" x2="455.2" y2="280"/><line x1="455.2" y1="268" x2="443.2" y2="280"/>
-  </g>
-  <text class="fail" x="469" y="280">failed at 500 req/s · 13.5% errors</text>
+const X0 = 84, X1 = 830, Y0 = 590, Y1 = 204;          // plot box
+const xMax = 14000, yMin = 1, yMax = 10000;
+const sx = v => X0 + (v / xMax) * (X1 - X0);
+const sy = v => Y0 - (Math.log10(v / yMin) / Math.log10(yMax / yMin)) * (Y0 - Y1);
 
-  <!-- the fix -->
-  <path d="M 428 316 q 0 16 14 16 h 10" fill="none" stroke="#bdbdbd" stroke-width="1"/>
-  <text class="aside" x="460" y="337">then: swapped in a pooled HTTP client for DynamoDB</text>
+// grid + axes
+[1, 10, 100, 1000, 10000].forEach(v => {
+  el('line', { x1: X0, x2: X1, y1: sy(v), y2: sy(v), stroke: C.grid });
+  txt(X0 - 10, sy(v) + 4, v >= 1000 ? (v / 1000) + ' s' : v + ' ms', 12, C.muted, { 'text-anchor': 'end' });
+});
+for (let v = 0; v <= xMax; v += 2000) {
+  el('line', { x1: sx(v), x2: sx(v), y1: Y1, y2: Y0, stroke: C.grid });
+  txt(sx(v), Y0 + 20, v === 0 ? '0' : (v / 1000) + 'K', 12, C.muted, { 'text-anchor': 'middle' });
+}
+txt((X0 + X1) / 2, Y0 + 42, 'requests per second served', 12, C.muted, { 'text-anchor': 'middle' });
 
-  <!-- row 3: 4 tasks, pooled client, 6,000 -->
-  <text class="name" x="56" y="384">4 tasks · 1 vCPU</text>
-  <text class="note" x="56" y="406">Pooled client · p95 9.2 ms</text>
-  <path d="M420 383 H766 a4 4 0 0 1 4 4 V401 a4 4 0 0 1 -4 4 H420 Z" fill="#257de0"/>
-  <text class="value" x="780" y="400">6,000</text>
+// threshold: k6 request timeout
+el('line', { x1: X0, x2: X1, y1: sy(5000), y2: sy(5000), stroke: C.bad, 'stroke-width': 1.5, 'stroke-dasharray': '6 4', opacity: .8 });
+txt(X1 - 4, sy(5000) - 7, 'k6 request timeout (5 s)', 11.5, C.muted, { 'text-anchor': 'end' });
 
-  <!-- row 4: 8 tasks, pooled client, 10,000 -->
-  <text class="name" x="56" y="470">8 tasks · 1 vCPU</text>
-  <text class="note" x="56" y="492">Scaled out · p95 7.3 ms</text>
-  <path d="M420 469 H999.3 a4 4 0 0 1 4 4 V487 a4 4 0 0 1 -4 4 H420 Z" fill="#257de0"/>
-  <text class="value" x="1013" y="486">10,000</text>
+// series lines + points
+series.forEach(s => {
+  if (s.pts.length > 1) {
+    el('polyline', { points: s.pts.map(p => sx(p[0]) + ',' + sy(p[1])).join(' '),
+      fill: 'none', stroke: s.color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
+  }
+  s.pts.forEach(p => {
+    const g = el('g', {});
+    if (p[2]) el('circle', { cx: sx(p[0]), cy: sy(p[1]), r: 8, fill: 'none', stroke: C.bad, 'stroke-width': 1.5 }, null, g);
+    el('circle', { cx: sx(p[0]), cy: sy(p[1]), r: 4, fill: s.color, stroke: C.panel, 'stroke-width': 2 }, null, g);
+    el('title', {}, `${s.name}: ${p[0].toLocaleString()} req/s served, p95 ${p[1]} ms${p[2] ? ', ' + p[2] : ''}`, g);
+  });
+});
 
-  <!-- x axis -->
-  <g class="tick" text-anchor="middle">
-    <text x="420" y="546">0</text>
-    <text x="536.7" y="546">2,000</text>
-    <text x="653.3" y="546">4,000</text>
-    <text x="770.0" y="546">6,000</text>
-    <text x="886.7" y="546">8,000</text>
-    <text x="1003.3" y="546">10,000</text>
-    <text x="1120.0" y="546">12,000</text>
-  </g>
-  <text class="tick" x="1120" y="572" text-anchor="end">requests per second</text>
+// direct labels: only the moments that matter
+function note(x, y, lines, anchor = 'start') {
+  lines.forEach((l, i) => txt(x, y + i * 15, l[0], 12, l[1] || C.text, { 'text-anchor': anchor, 'font-weight': i === 0 ? 600 : 400 }));
+}
+note(sx(442) + 16, sy(5000) + 24, [['v1 timed out at 100 and 500 req/s'], ['new TLS handshake on almost every DynamoDB call', C.muted]]);
+note(sx(7263) + 14, sy(5000) + 24, [['4 tasks hit 100% CPU'], ['8,000 target, 13.6% errors', C.muted]]);
+note(sx(5999) - 8, sy(9.2) - 10, [['6K · 9.2 ms']], 'end');
+note(sx(9999) - 8, sy(7.3) - 10, [['10K · 7.3 ms']], 'end');
 
-  <text class="foot" x="56" y="636">Source: k6 step tests on AWS ECS Fargate, December 2026 · github.com/Abdul-Rafy2005/feature-flag-multiregion</text>
-</svg>
+/* ---------- legend as a table (Grafana "table" legend, right side) ---------- */
+const LX = 862, LW = 306;
+el('line', { x1: LX - 16, x2: LX - 16, y1: P.y + 40, y2: P.y + P.h - 16, stroke: C.border });
+txt(LX, 214, 'Setup', 12, C.muted);
+txt(LX + 196, 214, 'max 0%-err', 12, C.muted, { 'text-anchor': 'end' });
+txt(LX + LW, 214, 'p95 there', 12, C.muted, { 'text-anchor': 'end' });
+el('line', { x1: LX, x2: LX + LW, y1: 224, y2: 224, stroke: C.border });
+series.forEach((s, i) => {
+  const y = 250 + i * 44;
+  el('rect', { x: LX, y: y - 8, width: 14, height: 3, rx: 1.5, fill: s.color });
+  txt(LX + 22, y - 2, s.name, 13, C.text, { 'font-weight': 500 });
+  txt(LX + 22, y + 14, s.sub, 11.5, C.muted);
+  txt(LX + 196, y - 2, s.max, 13, C.text, { 'text-anchor': 'end' });
+  txt(LX + LW, y - 2, s.p95, 13, C.text, { 'text-anchor': 'end' });
+  if (i < series.length - 1) el('line', { x1: LX, x2: LX + LW, y1: y + 24, y2: y + 24, stroke: C.grid });
+});
+
+// change log (Grafana-style annotations)
+txt(LX, 448, 'Changes between runs', 12, C.muted);
+[
+  ['v1 → v2', 'one pooled HTTP client for DynamoDB instead of a new TLS connection per call'],
+  ['4 → 8 tasks', 'scaled out the ECS service, same 1 vCPU / 2 GB per task'],
+].forEach(([a, b], i) => {
+  const y = 472 + i * 52;
+  el('rect', { x: LX, y: y - 11, width: 3, height: 36, fill: '#5f6170' });
+  txt(LX + 12, y, a, 12.5, C.text, { 'font-weight': 600 });
+  let ly = y + 16, cur = txt(LX + 12, ly, '', 12, C.muted);
+  for (const w of b.split(' ')) {        // simple wrap to the legend width
+    const prev = cur.textContent;
+    cur.textContent = prev ? prev + ' ' + w : w;
+    if (prev && cur.getComputedTextLength() > LW - 14) {
+      cur.textContent = prev; ly += 15; cur = txt(LX + 12, ly, w, 12, C.muted);
+    }
+  }
+});
+txt(LX, P.y + P.h - 14, 'k6 from inside us-east-1 · ECS Fargate · Redis cache.t4g.micro', 11, C.faint);
+</script>
 </body></html>
