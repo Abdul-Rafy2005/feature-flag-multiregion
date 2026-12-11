@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+  body { margin:0; background:#fff; font-family:'Segoe UI', sans-serif; color:#1f2328; }
+  .wrap { padding:28px 36px 24px; width:1040px; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  .sub { color:#59636e; font-size:14px; margin-bottom:22px; }
+  .row { display:grid; grid-template-columns: 300px 1fr; align-items:center; gap:16px; margin:14px 0; }
+  .label b { display:block; font-size:15px; }
+  .label span { color:#59636e; font-size:13px; }
+  .track { position:relative; height:34px; background:#f6f8fa; border-radius:6px; }
+  .bar { position:absolute; left:0; top:0; bottom:0; border-radius:6px; }
+  .val { position:absolute; top:7px; font-size:14px; font-weight:600; white-space:nowrap; }
+  .fail { color:#cf222e; } .ok { color:#1a7f37; }
+  .axis { display:grid; grid-template-columns: 300px 1fr; gap:16px; color:#59636e; font-size:12px; }
+  .ticks { position:relative; height:20px; border-top:1px solid #d1d9e0; }
+  .ticks span { position:absolute; top:4px; transform:translateX(-50%); white-space:nowrap; }
+  .ticks span:first-child { transform:none; } .ticks span:last-child { transform:translateX(-100%); }
+  .foot { margin-top:18px; color:#59636e; font-size:12.5px; line-height:1.5; }
+</style></head><body><div class="wrap">
+  <h1>Finding the bottleneck: highest clean load per setup</h1>
+  <div class="sub">k6 from inside us-east-1, constant request rate, 45-60 s per step. "Clean" = 0% errors and p95 under 1 s.</div>
+
+  <!-- scale: 0..14000 req/s over the track width -->
+  <div class="row"><div class="label"><b>1 task, 0.25 vCPU, v1</b><span>JVM at 100% CPU; health checks failed; ECS replaced the task</span></div>
+    <div class="track"><div class="bar" style="width:0.7%;background:#cf222e"></div><div class="val fail" style="left:1.5%">fails at 100 req/s &middot; 86% errors</div></div></div>
+
+  <div class="row"><div class="label"><b>4 tasks, 1 vCPU, v1</b><span>New TLS connection per DynamoDB call; CPU death spiral</span></div>
+    <div class="track"><div class="bar" style="width:3.6%;background:#cf222e"></div><div class="val fail" style="left:4.4%">fails at 500 req/s &middot; 13.5% errors, 5 s timeouts</div></div></div>
+
+  <div class="row"><div class="label"><b>4 tasks, 1 vCPU, v2</b><span>Pooled DynamoDB client (the fix); app CPU maxed out at 8,000</span></div>
+    <div class="track"><div class="bar" style="width:42.9%;background:#2da44e"></div><div class="val ok" style="left:43.7%">6,000 req/s &middot; p95 9.2 ms &middot; 0% errors</div></div></div>
+
+  <div class="row"><div class="label"><b>8 tasks, 1 vCPU, v2</b><span>Scaled out to 8 tasks</span></div>
+    <div class="track"><div class="bar" style="width:71.4%;background:#1a7f37"></div><div class="val ok" style="left:72.2%">10,000 req/s &middot; p95 7.3 ms &middot; 0%</div></div></div>
+
+  <div class="axis"><div></div><div class="ticks"><span style="left:0.000%">0</span><span style="left:14.286%">2k</span><span style="left:28.571%">4k</span><span style="left:42.857%">6k</span><span style="left:57.143%">8k</span><span style="left:71.429%">10k</span><span style="left:85.714%">12k</span><span style="left:100.000%">14k req/s</span></div></div>
+
+  <div class="foot">
+    Beyond the target on 8 tasks: 12,000 req/s at p95 15 ms (0.06% errors); 14,000 req/s at p95 36 ms.<br>
+    Redis (cache.t4g.micro) stayed under 12% engine CPU throughout. Cold tasks fail requests for their first seconds (lazy Redis connection + JIT warm-up).
+  </div>
+</div></body></html>

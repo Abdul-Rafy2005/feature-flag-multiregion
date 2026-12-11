@@ -22,3 +22,11 @@ Then check the console for leftovers: ECS, ALB, ElastiCache, DynamoDB in both re
 - No NAT gateways: tasks use public IPs, inbound locked to the ALB security group.
 - Fargate 0.25 vCPU / 0.5 GB, `cache.t4g.micro`, DynamoDB on-demand.
 - Route 53 fast health checks (10 s) cost a little more than standard; worth it for failover timing.
+
+## Load test
+
+`infra/loadtest` creates a temporary k6 machine (c7i.2xlarge) in the primary VPC, reachable only
+through SSM. Seed flags with `loadtest/seed.sh`, run steps with
+`WARMUP="1000 45s" loadtest/remote-run.sh <instance-id> http://<alb> "4000 8000 10000" 60s`,
+then `terraform -chdir=infra/loadtest destroy`. Scale the primary first, e.g.
+`-var desired_count=8` (default task size is 1 vCPU / 2 GB).

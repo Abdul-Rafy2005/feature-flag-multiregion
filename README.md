@@ -45,8 +45,8 @@ ElastiCache Redis, Route 53 failover routing, CloudWatch, Terraform, k6.
 
 | Test | Target | Measured |
 |---|---|---|
-| Read throughput | 10,000 evaluations/sec | _TBD_ |
-| Read latency (p95) | stated after first run | _TBD_ |
+| Read throughput | 10,000 evaluations/sec | **10,000/s at 0% errors** on 8 x 1 vCPU tasks; 12,000/s at 0.06% errors ([evidence](docs/evidence/14-load-8tasks.txt)) |
+| Read latency (p95) | stated after first run | **7.3 ms** at 10,000/s (p50 1.7 ms, p99 129 ms), measured in-region |
 | Failover time (RTO) | under 60 s | **58 s** from kill to first answer from us-west-2; clients saw **~31 s of errors** + a 3 s flap ([evidence](docs/evidence/07-failover.txt)) |
 | Failback | clean | **146 s** to serve from us-east-1 again (mostly task start-up); **2 failed requests** as DNS moved back ([evidence](docs/evidence/08-failback.txt)) |
 | Replication lag / RPO | under 2 s | **54 ms min, ~0.5 s avg, 1.2 s max** (CloudWatch `ReplicationLatency`, 19 writes) |
@@ -114,6 +114,18 @@ A budget alert is set before any deploy. Measured spend: _TBD_.
   primary, or keep the secondary serving until the primary passes several checks.
 - **Stopped tasks kept serving for ~20 s** (graceful shutdown + 10 s target deregistration).
   Good for planned deploys; it also delays detection in a real failure.
+- **0.25 vCPU tasks fell over below 100 req/s.** The JVM pinned the CPU, health checks timed
+  out, and ECS replaced the task mid-test, turning overload into an outage. The same
+  starvation made start-up take ~3 min (part of the slow failback). Default is now 1 vCPU.
+- **CPU death spiral from the DynamoDB HTTP client.** `UrlConnectionHttpClient` barely reuses
+  connections, so most DynamoDB calls paid a TLS handshake. CPU-starved tasks answered Redis
+  late, every Redis timeout fell back to DynamoDB, and 4 x 1 vCPU tasks failed at 500 req/s
+  with Redis idle at 2% CPU. Switching to the pooled Apache client took the same 4 tasks to
+  6,000 req/s at p95 9.2 ms ([diagnosis](docs/evidence/11-bottleneck.txt)).
+- **Cold tasks fail their first seconds of traffic.** The Redis connection opens lazily on
+  the first request and the JIT is cold: newly started tasks timed out on Redis for ~4 s
+  and 4 freshly scaled-out tasks failed 5% of a 1,000 req/s warm-up. Planned fix: open and
+  ping Redis at start-up, before the task reports healthy. Not yet done.
 - **Test tooling bugs, found in the evidence:** a hard-coded `t=0.0s` label and a log line
   that reused the previous response region after a failed request. Both fixed in the
   scripts and noted in the evidence files rather than edited out.

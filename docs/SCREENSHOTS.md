@@ -17,6 +17,9 @@ Two kinds:
 | `05-stale-cache.png` | us-west-2 serves the old value for ~30 s, then the new one |
 | `07-failover.png` | us-east-1 killed: errors, DNS switches to us-west-2 at 58 s, 0 of 20 writes lost |
 | `08-failback.png` | us-east-1 restored: back after 146 s, 2 failed requests during the switch |
+| `09-load-before-after.png` | Bar chart: highest clean load per setup, from failing at 100 req/s to 10,000 req/s |
+| `10-load-10k.png` | k6 step test on 8 tasks: 10,000 req/s at p95 7.3 ms, 0% errors |
+| `11-bottleneck.png` | Diagnosis of the CPU death spiral (logs, Redis and task CPU) |
 
 ## AWS console (take while both regions are running)
 
@@ -37,5 +40,5 @@ Region picker is top-right in the console. **N. Virginia** = us-east-1, **Oregon
 
 | Stage | Generated | Console |
 |---|---|---|
-| Load test | k6 summary (req/s, p95) | CloudWatch: ALB `RequestCount` and `TargetResponseTime` |
+| Load test (done 21:41-21:48 UTC) | `10-load-10k.png` | N. Virginia > CloudWatch > Metrics > ApplicationELB > `ff-use1`: `RequestCount` (Sum, 1 min) and `TargetResponseTime` (p95), 21:30-21:50 UTC |
 | Cost | | Billing > Cost Explorer, grouped by **Service**, filtered to the test day |

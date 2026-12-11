@@ -38,3 +38,15 @@ variable "desired_count" {
   type        = number
   default     = 0
 }
+
+variable "task_cpu" {
+  description = "Fargate task CPU units (256 = 0.25 vCPU)"
+  type        = number
+  default     = 1024 # 0.25 vCPU fell over below 100 req/s (docs/evidence/09-load-before.txt)
+}
+
+variable "task_memory" {
+  description = "Fargate task memory in MiB"
+  type        = number
+  default     = 2048
+}

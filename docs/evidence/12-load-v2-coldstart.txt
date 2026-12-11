@@ -1,0 +1,6 @@
+# AFTER: v2 (pooled DynamoDB client), 4 Fargate tasks, 1 vCPU / 2 GB each, Redis cache.t4g.micro
+# k6 step test from inside us-east-1 against http://ff-use1-1423529535.us-east-1.elb.amazonaws.com  (2026-12-11 21:31 UTC, 45s per step)
+target   achieved   p50_ms    p95_ms    p99_ms    errors   dropped
+300      289        3.1       1405.8    3768.6    0%       480
+saturated at target 300/s, stopping
+

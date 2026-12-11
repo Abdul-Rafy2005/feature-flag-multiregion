@@ -34,6 +34,8 @@ module "service" {
   tasks_sg_id   = module.network.tasks_sg_id
   image         = "${aws_ecr_repository.app.repository_url}:${var.image_tag}"
   desired_count = var.desired_count
+  cpu           = var.task_cpu
+  memory        = var.task_memory
   table_name    = module.dynamodb.table_name
   table_arn     = module.dynamodb.table_arn
   redis_host    = module.redis.endpoint

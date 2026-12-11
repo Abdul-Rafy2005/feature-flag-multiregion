@@ -1,0 +1,17 @@
+# Why the first runs failed  (2026-12-11 ~21:05 UTC, 4 x 1 vCPU tasks, 500 req/s)
+== App log warnings in the test window (grouped)
+   4608  FlagCache: Redis read failed: QueryTimeoutException: Redis command timed out (200 ms limit)
+   1518  DynamoDB ApiCallTimeoutException: did not complete within 3000 ms
+== Redis (cache.t4g.micro) during the run
+   EngineCPUUtilization max 2.0 %, connections 6-11   -> Redis was idle, not the bottleneck
+== App tasks during the run
+   ECS CPUUtilization max 100 % for every minute of the test
+== Load balancer
+   TargetResponseTime max 4.99 s, median request 4.3 ms
+
+== Diagnosis: a CPU death spiral inside the app
+   1. DynamoDB client was UrlConnectionHttpClient: almost no connection reuse,
+      so most DynamoDB calls paid a new TLS handshake (CPU).
+   2. CPU-starved JVM (plus JIT warm-up) answered Redis late -> 200 ms timeouts.
+   3. Every Redis timeout fell back to DynamoDB -> more TLS handshakes -> more CPU.
+   Fix: pooled Apache HTTP client for DynamoDB (keep-alive, up to 200 connections).
